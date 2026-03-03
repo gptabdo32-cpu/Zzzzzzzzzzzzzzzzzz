@@ -25,4 +25,51 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Sessions table - stores design sessions for each user
+ */
+export const sessions = mysqlTable("sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  currentCode: text("currentCode"), // Latest HTML/CSS/JS code
+  status: mysqlEnum("status", ["active", "archived"]).default("active").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Session = typeof sessions.$inferSelect;
+export type InsertSession = typeof sessions.$inferInsert;
+
+/**
+ * Messages table - stores chat messages in each session
+ */
+export const messages = mysqlTable("messages", {
+  id: int("id").autoincrement().primaryKey(),
+  sessionId: int("sessionId").notNull(),
+  role: mysqlEnum("role", ["user", "assistant"]).notNull(),
+  content: text("content").notNull(),
+  codeGenerated: text("codeGenerated"), // HTML/CSS/JS generated from this message
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = typeof messages.$inferInsert;
+
+/**
+ * Code snapshots table - stores versions of generated code
+ */
+export const codeSnapshots = mysqlTable("codeSnapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  sessionId: int("sessionId").notNull(),
+  messageId: int("messageId").notNull(),
+  html: text("html").notNull(),
+  css: text("css"),
+  javascript: text("javascript"),
+  fullCode: text("fullCode"), // Complete HTML with embedded CSS/JS
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type CodeSnapshot = typeof codeSnapshots.$inferSelect;
+export type InsertCodeSnapshot = typeof codeSnapshots.$inferInsert;

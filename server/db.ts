@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, sessions, messages, codeSnapshots } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,144 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+/**
+ * Session queries
+ */
+export async function createSession(
+  userId: number,
+  title: string,
+  description?: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(sessions).values({
+    userId,
+    title,
+    description,
+    status: "active",
+  });
+
+  return result;
+}
+
+export async function getSessionById(sessionId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db
+    .select()
+    .from(sessions)
+    .where(eq(sessions.id, sessionId))
+    .limit(1);
+
+  return result[0];
+}
+
+export async function getUserSessions(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(sessions)
+    .where(eq(sessions.userId, userId))
+    .orderBy((t) => desc(t.updatedAt));
+}
+
+export async function updateSessionCode(
+  sessionId: number,
+  currentCode: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db
+    .update(sessions)
+    .set({ currentCode, updatedAt: new Date() })
+    .where(eq(sessions.id, sessionId));
+}
+
+/**
+ * Message queries
+ */
+export async function addMessage(
+  sessionId: number,
+  role: "user" | "assistant",
+  content: string,
+  codeGenerated?: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(messages).values({
+    sessionId,
+    role,
+    content,
+    codeGenerated,
+  });
+
+  return result;
+}
+
+export async function getSessionMessages(sessionId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(messages)
+    .where(eq(messages.sessionId, sessionId))
+    .orderBy((t) => asc(t.createdAt));
+}
+
+/**
+ * Code snapshot queries
+ */
+export async function saveCodeSnapshot(
+  sessionId: number,
+  messageId: number,
+  html: string,
+  css?: string,
+  javascript?: string,
+  fullCode?: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(codeSnapshots).values({
+    sessionId,
+    messageId,
+    html,
+    css,
+    javascript,
+    fullCode,
+  });
+}
+
+export async function getLatestCodeSnapshot(sessionId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db
+    .select()
+    .from(codeSnapshots)
+    .where(eq(codeSnapshots.sessionId, sessionId))
+    .orderBy((t) => desc(t.createdAt))
+    .limit(1);
+
+  return result[0];
+}
+
+export async function getCodeSnapshotsBySession(sessionId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(codeSnapshots)
+    .where(eq(codeSnapshots.sessionId, sessionId))
+    .orderBy((t) => desc(t.createdAt));
+}
+
+// TODO: add more feature queries here as your schema grows.
